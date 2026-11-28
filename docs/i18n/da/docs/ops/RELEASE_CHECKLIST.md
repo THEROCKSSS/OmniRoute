@@ -4,12 +4,9 @@
 
 ---
 
-> **Senest opdateret:** 2026-08-28 — v3.8.51
 > Strømlinet udgivelsesflow, der udnytter Claude Code-færdigheder til automatisering.
 >
-> **Hold køen/branchen grøn mellem udgivelser:** se [RELEASE_GREEN.md](./RELEASE_GREEN.md)
-> (`/green-prs`-familien + `npm run check:release-green` + `/babysit` + natlig kørsel). Hvis dette
-> køres regelmæssigt — og især **før** denne tjekliste — starter udgivelses-PR'en grønt.
+> **Hold queue/branch grøn mellem udgivelser:** se [RELEASE_GREEN.md](./RELEASE_GREEN.md) (`/green-prs` familie + `npm run check:release-green` + `/babysit` + hver nat). Kører denne periodisk — og især** før** denne tjekliste — gør udgivelsen PR til at starte grøn.
 
 ## Kort fortalt
 
@@ -60,7 +57,9 @@ npm-publish workflowet udgiver ikke længere direkte: det starter den pakkede ta
 
 **Docker Hub `latest` (påkrævet ved hver stabil SemVer -udgivelse):** `docker-publish` -arbejdsgangen skal mærkes** begge** `X.Y.Z` og, når `should-promote-latest.sh` stemmer overens, er dette den højeste stabile SemVer, `:latest` med** samme fordøjelse** . Efter jobbet: Hub `latest` digest er lig med den nye SemVer digest og `last_updated` flyttet. Efterlad ikke `:latest` på en ældre build, mens release notes taler om rettelser, der kun findes på git. Komponér hurtigstarter brug `:latest`; GitOps skal blive ved med at fastgøre `X.Y.Z`. Se [Docker udgivelseskanaler](../guides/DOCKER_GUIDE.md#release-channels) og #10317.
 
-**Docker Hub organisations repository (`cheaperinference/omniroute`):** Docker Hub kan ikke flytte et lager mellem navneområder, så `diegosouzapw/omniroute` beholder sin pull-historik og hver udgivelse, og `mirror-org-dockerhub` -jobbet for `docker-publish` kopierer hver frigivet version (og `:latest` når den promoveres) fra `ghcr.io/cheaper-inference/omniroute` til organisationens lager. Den har brug for `DOCKERHUB_ORG_USERNAME` / `DOCKERHUB_ORG_TOKEN` -hemmelighederne; uden dem forbliver jobbet grønt med en "Docker Hub org-spejl sprunget over" advarsel, og de andre registre udgiver normalt. Kør for at udgive en udgivet version der senere** Handlinger → Spejl Docker billedet til Docker Hub org → Kør workflow** med `version=X.Y.Z` (og `promote_latest` for den højeste stabile version): den kopierer de eksisterende billeder, ingen genopbygning.
+**Docker Hub organisations repository (`cheaperinference/omniroute`):** Docker Hub kan ikke flytte et lager mellem navneområder, så `diegosouzapw/omniroute` beholder sin pull-historik og hver udgivelse, og `mirror-org-dockerhub` -jobbet for `docker-publish` kopierer hver frigivet version (og `:latest` når den promoveres) fra `ghcr.io/cheaper-inference/omniroute` til organisationens lager. Den har brug for `DOCKERHUB_ORG_USERNAME` / `DOCKERHUB_ORG_TOKEN` -hemmelighederne; uden dem forbliver jobbet grønt med en "Docker Hub org-spejl sprunget over" advarsel, og de andre registre udgiver normalt. Kør for at udgive en udgivet version der senere** Handlinger → Spejl Docker billedet til Docker Hub org → Kør workflow** med `version=X.Y.Z` (og `promote_latest` for den højeste stabile version): den kopierer de eksisterende billeder, ingen genopbygning. Dette lagers Docker Hub-oversigt er indstillet i hånden: de API, der redigerer det, afviser organisationsadgangstokens.
+
+Den samme arbejdsgang kopierer også hver udgivelse til den gamle GHCR pakke `ghcr.io/diegosouzapw/omniroute` indtil 2027-06-30, så installationer, der stadig er fastgjort til den, bliver ved med at opdatere; dens indeks bærer en "moved to `ghcr.io/cheaper-inference/omniroute`" beskrivelse. Den har brug for `GHCR_LEGACY_TOKEN` hemmeligheden (en klassisk personlig adgangstoken for `diegosouzapw` med `write:packages`); uden det springer jobbet over med en advarsel "Legacy GHCR mirror spred".
 
 ## Hurtig hotfix-bane (label `hotfix`)
 
@@ -151,7 +150,7 @@ Bryd ændringer: Tilføj `BREAKING CHANGE:` footer eller `!` efter omfanget (f.e
 ### Dokumentation
 
 - [ ] `npm run check:docs-sync` -pas (automatisk kørsel ved pre-commit)
-- [ ] `npm run check:docs-all` pas (paraply: docs-sync + docs-counts + env-doc-sync + forældede-versioner + doc-links)
+- [ ] `npm run check:docs-all` passerer. Dens rådgivende `check:deprecated-versions` markerer versioner, der udtrykkeligt tilskrives OmniRoute (3.6.x og tidligere) og ignorerer datoer.
 - [ ] `npm run check:env-doc-sync` exits 0 — kode ↔ `.env.example` ↔ `docs/reference/ENVIRONMENT.md` env kontrakt er intakt
 - [ ] `npm run check:doc-links` exits 0 — ingen brudte interne markdown-referencer efter omstrukturering
 - [ ] `docs/architecture/ARCHITECTURE.md` anmeldt for storage/runtime drift
@@ -159,7 +158,7 @@ Bryd ændringer: Tilføj `BREAKING CHANGE:` footer eller `!` efter omfanget (f.e
 - [ ] Hvis `.env.example` ændres: `docs/reference/ENVIRONMENT.md` opdateret
 - [ ] Hvis en ny funktion har en UI: `docs/guides/USER_GUIDE.md` nævner den
 - [ ] Hvis ny funktion har API: `docs/reference/API_REFERENCE.md` + `docs/openapi.yaml` opdateret
-- [ ] Hvis ny funktion er et modul: dedikeret `docs/<MODULE>.md` findes
+- [ ] Hvis ny funktion er et modul: dedikeret `docs/<MODULE>.md` eksisterer
 - [ ] Hvis bryde ændring: `docs/guides/TROUBLESHOOTING.md` har migration note
 
 ### i18n
@@ -223,7 +222,7 @@ npm run build:release
   └─ writes dist/BUILD_SHA       (HEAD sentinel)
 ```
 
-Kør NOT `npm run build` efterfulgt af en separat `npm run build:cli` for at implementere — brug `npm run build:release`, som udfører en ren genopbygning + sentinel i én kommando.
+Kør NOT `npm run build` efterfulgt af en separat `npm run build:cli` til udrulning af — brug `npm run build:release`, som udfører en ren genopbygning af + sentinel i én kommando.
 
 ### Artefaktvalidering
 
@@ -399,7 +398,7 @@ Development bump commit er bygget med git plumbing (intet arbejdstræ berøres) 
 gh workflow run preview-artifact.yml -f pr_number=<N>   # or add the `preview-artifact` label
 gh run download <run-id> --name preview-artifact-pr<N>-<sha7> --dir preview
 cd preview && sha256sum -c SHA256SUMS
-gh attestation verify omniroute-*.tgz --repo diegosouzapw/OmniRoute
+gh attestation verify omniroute-*.tgz --repo cheaper-inference/OmniRoute
 npm install -g ./omniroute-*.tgz                          # preview install
 ```
 
@@ -409,7 +408,7 @@ Kørslen udfører `npm ci`, `npm run build:release`, `npm run check:pack-artifac
 
 1. GO optaget i [LTS_GO_NO_GO.md](./LTS_GO_NO_GO.md).
 2. `npm run release:dry-run-lts-cut -- --from v3.9.0` udskriver `RESULT: READY`.
-3. Opret grenene på `origin` i hånden med kommandoerne dry-run prints — scriptet nægter at skubbe til `origin`. For at genbruge en gennemgået udviklingsindsats skal du først køre `--execute` øvelsen på 3.9.0-spidsen mod din gaffel; den udskriver både SHAs, og de samme commits kan skubbes:
+3. Opret grenene på `origin` i hånden med kommandoerne dry-run prints — scriptet nægter at skubbe til `origin`. For at genbruge en gennemgået develop-commit, skal du først køre `--execute` øvelsen på 3.9.0-spidsen mod din gaffel; det udskriver både SHAs, og de samme commits kan skubbes:
 
    ```bash
    git push origin <stable-sha>:refs/heads/stable/v3 <develop-sha>:refs/heads/develop
